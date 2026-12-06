@@ -100,6 +100,8 @@ static func load_data(ctx: StudioContext, data: Variant) -> void:
 static func _profile_data(p: FixtureProfile) -> Dictionary:
 	return {
 		"name": p.fixture_name,
+		"model": p.model_name,
+		"mode": p.mode_name,
 		"channels": p.channels,
 		"pixel_layout": [p.pixel_layout.x, p.pixel_layout.y],
 		"defaults": p.defaults,
@@ -111,6 +113,8 @@ static func _profile_data(p: FixtureProfile) -> Dictionary:
 static func _profile_from(d: Dictionary) -> FixtureProfile:
 	var p := FixtureProfile.new()
 	p.fixture_name = str(d.get("name", "Fixture"))
+	p.model_name = str(d.get("model", ""))
+	p.mode_name = str(d.get("mode", ""))
 	p.channels = PackedStringArray(ShowCodec.decode(d.get("channels", [])))
 	var layout: Array = d.get("pixel_layout", [0, 0])
 	p.pixel_layout = Vector2i(int(layout[0]), int(layout[1]))
