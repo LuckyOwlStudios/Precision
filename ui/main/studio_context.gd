@@ -72,9 +72,9 @@ const META_LABEL := &"display_name"
 const META_BODY := &"stage_body"
 const META_PROFILE_LABEL := &"profile_label"
 
-# The rig's nodes live in studio_context.tscn. Set the Art-Net target on the
-# ArtNet node: 127.0.0.1 keeps packets on this computer until you have an
-# interface; use the node's IP (or a broadcast address) for real lights.
+# The rig's nodes live in studio_context.tscn. The ArtNet node's target comes
+# from Settings > DMX output (AppSettings.artnet_ip). Headless runs (tests) keep
+# the scene's 127.0.0.1, so they never drive real lights by accident.
 @onready var output: ArtNetOutput = $ArtNet
 @onready var universe: DMXUniverse = $Universe1
 @onready var rig: Node = $Rig ## parent of every DMXFixture
@@ -169,6 +169,9 @@ func _ready() -> void:
 		func(data: Variant) -> void: groups.load_data(data if data is Array else []),
 		func() -> void: groups.load_data([]), 28)
 	shows.register_section(&"stage", _stage_to_data, _stage_from_data, _stage_reset, 40)
+	if DisplayServer.get_name() != "headless":
+		output.target_ip = AppSettings.artnet_ip
+	AppSettings.hub().changed.connect(_on_app_setting_changed)
 	library.songs_changed.connect(_on_library_changed)
 	looks.looks_changed.connect(looks_changed.emit)
 	positions.positions_changed.connect(positions_changed.emit)
@@ -183,6 +186,11 @@ func _ready() -> void:
 	library.songs_changed.connect(func() -> void:
 		if dj.source and dj.matched == null:
 			dj.rematch())
+
+
+func _on_app_setting_changed(key: StringName) -> void:
+	if key == &"artnet_ip":
+		output.target_ip = AppSettings.artnet_ip
 
 
 func _process(delta: float) -> void:

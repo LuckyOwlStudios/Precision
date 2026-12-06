@@ -6,7 +6,7 @@
 [node name="SettingsWindow" type="Window"]
 title = "Settings"
 initial_position = 2
-size = Vector2i(560, 470)
+size = Vector2i(560, 580)
 visible = false
 wrap_controls = true
 transient = true
@@ -167,6 +167,44 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(200, 0)
 layout_mode = 2
 focus_mode = 0
+
+[node name="Gap3" type="Control" parent="Background/Margin/Column"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+
+[node name="OutputTitle" type="Label" parent="Background/Margin/Column"]
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+text = "DMX output"
+
+[node name="OutputRule" type="HSeparator" parent="Background/Margin/Column"]
+layout_mode = 2
+
+[node name="ArtNetRow" type="HBoxContainer" parent="Background/Margin/Column"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ArtNetLabel" type="Label" parent="Background/Margin/Column/ArtNetRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "Art-Net node"
+script = ExtResource("2_reset")
+
+[node name="ArtNetIP" type="LineEdit" parent="Background/Margin/Column/ArtNetRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+tooltip_text = "The IP address shown on your Art-Net node. 127.0.0.1 keeps DMX on this computer"
+placeholder_text = "e.g. 10.0.0.100"
+
+[node name="ArtNetNote" type="Label" parent="Background/Margin/Column"]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "Type the IP shown on your node's screen, then press Enter"
+autowrap_mode = 3
 
 [node name="Spacer" type="Control" parent="Background/Margin/Column"]
 layout_mode = 2

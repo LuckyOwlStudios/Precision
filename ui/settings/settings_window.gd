@@ -14,11 +14,13 @@ extends Window
 @onready var _unit_buttons: Array[Button] = [%Metric, %Imperial] ## indexed by Units.System
 @onready var _language_label: ResetLabel = %LanguageLabel
 @onready var _language: OptionButton = %Language
+@onready var _artnet_label: ResetLabel = %ArtNetLabel
+@onready var _artnet_ip: LineEdit = %ArtNetIP
 
 
 func _ready() -> void:
-	close_requested.connect(hide)
-	%Close.pressed.connect(hide)
+	close_requested.connect(_close)
+	%Close.pressed.connect(_close)
 	%ResetAll.pressed.connect(AppSettings.reset_to_defaults)
 
 	# Graphics quality.
@@ -43,6 +45,14 @@ func _ready() -> void:
 		AppSettings.language = str(_language.get_item_metadata(i)))
 	_language_label.reset_requested.connect(func() -> void: AppSettings.language = AppSettings.DEFAULT_LANGUAGE)
 
+	# DMX output: applied on Enter, on clicking elsewhere, and on closing.
+	_artnet_label.default_text = AppSettings.DEFAULT_ARTNET_IP
+	_artnet_label.reset_requested.connect(func() -> void:
+		_artnet_ip.release_focus()
+		AppSettings.artnet_ip = AppSettings.DEFAULT_ARTNET_IP)
+	_artnet_ip.text_submitted.connect(func(_text: String) -> void: _apply_artnet_ip())
+	_artnet_ip.focus_exited.connect(_apply_artnet_ip)
+
 	AppSettings.hub().changed.connect(func(_key: StringName) -> void: _sync())
 	_sync()
 
@@ -50,6 +60,17 @@ func _ready() -> void:
 func open() -> void:
 	_sync()
 	popup_centered()
+
+
+## Take the typed address, or put the working one back if it isn't an address.
+func _apply_artnet_ip() -> void:
+	AppSettings.artnet_ip = _artnet_ip.text
+	_artnet_ip.text = AppSettings.artnet_ip
+
+
+func _close() -> void:
+	_apply_artnet_ip()
+	hide()
 
 
 func _sync() -> void:
@@ -63,3 +84,7 @@ func _sync() -> void:
 		if _language.get_item_metadata(i) == AppSettings.language:
 			_language.select(i)
 	_language_label.modified = AppSettings.language != AppSettings.DEFAULT_LANGUAGE
+	# Not while it is being typed in: another setting changing must not eat it.
+	if not _artnet_ip.has_focus():
+		_artnet_ip.text = AppSettings.artnet_ip
+	_artnet_label.modified = AppSettings.artnet_ip != AppSettings.DEFAULT_ARTNET_IP

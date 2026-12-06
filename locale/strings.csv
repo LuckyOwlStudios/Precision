@@ -25,3 +25,8 @@ Reset all,Reset all
 Close,Close
 "Click to reset to %s","Click to reset to %s"
 Move in %s steps and rotate in %d° steps. Hold Ctrl while dragging to flip this.,Move in %s steps and rotate in %d° steps. Hold Ctrl while dragging to flip this.
+DMX output,DMX output
+Art-Net node,Art-Net node
+The IP address shown on your Art-Net node. 127.0.0.1 keeps DMX on this computer,The IP address shown on your Art-Net node. 127.0.0.1 keeps DMX on this computer
+e.g. 10.0.0.100,e.g. 10.0.0.100
+"Type the IP shown on your node's screen, then press Enter","Type the IP shown on your node's screen, then press Enter"
