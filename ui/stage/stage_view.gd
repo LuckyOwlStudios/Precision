@@ -79,7 +79,7 @@ const NEAR_MIN := 0.002 ## the camera near plane follows the distance so close g
 const NEAR_MAX := 0.05
 const FLY_KEYS: Array[Key] = [KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E]
 const HINT_MORE := "" ## the "?" button beside the hint opens the full list
-const SHORTCUTS_BBCODE := "[b]Select[/b]\nClick  pick fixture or truss\nDrag empty space  box select (Shift adds)\nEsc  deselect · Delete  remove\nH  hide selection · Shift+H  isolate it · Alt+H  show all\n\n[b]Edit[/b]\nW  move gizmo · E  rotate gizmo (Ctrl while dragging snaps)\nR  turn truss piece · Shift drag  re-stick to a surface\nF2  rename · Ctrl+D  duplicate (copies follow the mouse, click to drop) · M  mirror · Ctrl+Z / Ctrl+R  undo / redo\nCtrl+C / Ctrl+V  copy a fixture's look, paste on the selection\n\n[b]Camera[/b]\nRight drag  fly (WASD, Q/E down/up, Shift faster, Alt slower, wheel speed)\nAlt + left drag  orbit · Middle drag  pan · Wheel  zoom · F  frame selection (or the rig)\nTouch: two fingers pinch zoom / orbit, three pan\n\n[b]View[/b]\nZ  work lights / show lights\nNumpad 7 / 1 / 3  top plan / front / side (drawing views, true to scale), Ctrl for the opposite side\nNumpad 5  perspective and back · Numpad 0  audience view\nNumpad 4 / 6 / 8 / 2  orbit in 15° steps\nNumpad .  frame the selection · Home  frame the whole rig\nIn a drawing view: D  measure · right or middle drag  pan · wheel  zoom to cursor\nTouch: two fingers pan, pinch zoom\n? or F1  this list"
+const SHORTCUTS_BBCODE := "[b]Select[/b]\nClick  pick fixture or truss\nDrag empty space  box select (Shift adds)\nEsc  deselect · Delete  remove\nH  hide selection · Shift+H  isolate it · Alt+H  show all\n\n[b]Edit[/b]\nW  move gizmo · E  rotate gizmo (Ctrl while dragging snaps)\nR  turn truss piece · Drag a fixture onto a truss or back to the floor · Shift drag  re-stick anywhere\nF2  rename · Ctrl+D  duplicate (copies follow the mouse, click to drop) · M  mirror · Ctrl+Z / Ctrl+R  undo / redo\nCtrl+C / Ctrl+V  copy a fixture's look, paste on the selection\n\n[b]Camera[/b]\nRight drag  fly (WASD, Q/E down/up, Shift faster, Alt slower, wheel speed)\nAlt + left drag  orbit · Middle drag  pan · Wheel  zoom · F  frame selection (or the rig)\nTouch: two fingers pinch zoom / orbit, three pan\n\n[b]View[/b]\nZ  work lights / show lights\nNumpad 7 / 1 / 3  top plan / front / side (drawing views, true to scale), Ctrl for the opposite side\nNumpad 5  perspective and back · Numpad 0  audience view\nNumpad 4 / 6 / 8 / 2  orbit in 15° steps\nNumpad .  frame the selection · Home  frame the whole rig\nIn a drawing view: D  measure · right or middle drag  pan · wheel  zoom to cursor\nTouch: two fingers pan, pinch zoom\n? or F1  this list"
 
 var ctx: StudioContext
 
@@ -715,10 +715,13 @@ func _update_body_drag(at: Vector2, ctrl_held: bool) -> void:
 			return # a click, not a drag: don't nudge the fixture
 		_drag_started = true
 	var body: FixtureCatalog.Body = _dragging.get_meta(StudioContext.META_BODY, FixtureCatalog.Body.PAR)
+	if not _drag_restick and _leaves_attachment(at + _drag_screen_offset):
+		_drag_restick = true # slid off its tube or onto another: from here it re-attaches like a new placement
 	if _drag_restick:
 		var xf: Variant = _placement(at + _drag_screen_offset, body, _mounts(_dragging), false)
 		if xf != null:
 			ctx.move_fixture(_dragging, xf)
+			_show_drag_marker(xf, body)
 		return
 	if _drag_pipe:
 		var r := _drag_pipe.closest_to_ray(_camera.project_ray_origin(at), _camera.project_ray_normal(at))
@@ -739,6 +742,23 @@ func _update_body_drag(at: Vector2, ctrl_held: bool) -> void:
 			if absf(n[i]) < 0.9: # snap the directions you can slide in
 				pos[i] = snappedf(pos[i], TransformGizmo.MOVE_STEP)
 	ctx.move_fixture(_dragging, Transform3D(_drag_start.basis, pos))
+
+
+## True once the cursor of a body drag no longer belongs to what the fixture sits
+## on: it hangs on a tube and the cursor is away from that tube, or it sits on a
+## surface and the cursor is over a tube it could hang on.
+func _leaves_attachment(at: Vector2) -> bool:
+	var tube := _pipe_at(at) if not _mounts(_dragging).is_empty() else []
+	if _drag_pipe:
+		return tube.is_empty() or tube[0] != _drag_pipe
+	return not tube.is_empty()
+
+
+## The ring that shows where a dragged fixture will land.
+func _show_drag_marker(xf: Transform3D, body: FixtureCatalog.Body) -> void:
+	var b := Basis(xf.basis.x, xf.basis.z, -xf.basis.y)
+	_drop_marker.global_transform = Transform3D(b, xf.origin + xf.basis.y * StageFixture3D.mount_offset(body) * 0.97)
+	_drop_marker.visible = true
 
 
 ## Ray through a screen point meets a plane, ignoring near edge-on views (which
@@ -783,6 +803,7 @@ func _gui_input(event: InputEvent) -> void:
 					if _group_drag:
 						_end_group_drag()
 					if _dragging:
+						_drop_marker.visible = false
 						if _drag_started:
 							ctx.record_move(_dragging, _edit_before, "Move fixture")
 						_dragging = null
@@ -1086,6 +1107,7 @@ func _cancel_pointer_edit() -> void:
 		if _group_drag_started:
 			_place_group(_group, _group_before)
 	if _dragging:
+		_drop_marker.visible = false
 		if _drag_started:
 			ctx.move_fixture(_dragging, _edit_before)
 		_dragging = null
