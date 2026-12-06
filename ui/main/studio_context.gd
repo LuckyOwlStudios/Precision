@@ -702,6 +702,25 @@ func set_address(fx: DMXFixture, address: int) -> void:
 		true, _merge_key(fx, "address"))
 
 
+## Switch a placed fixture to another channel mode of the same model, with
+## undo. Position, name and start address stay; only the channel footprint
+## changes, so it may now overlap a neighbour (the DMX tab and Inspector flag it).
+func set_mode(fx: DMXFixture, mode: FixtureProfile) -> void:
+	if fx == null or mode == null or fx.profile == mode:
+		return
+	record("Change channel mode", _apply_mode.bind(fx, mode), _apply_mode.bind(fx, fx.profile), true)
+
+
+func _apply_mode(fx: Object, mode: FixtureProfile) -> void:
+	if not is_instance_valid(fx):
+		return
+	var f := fx as DMXFixture
+	f.profile = mode
+	f.set_meta(META_PROFILE_LABEL, mode.fixture_name)
+	_clear_universe()
+	fixtures_changed.emit()
+
+
 func _apply_address(fx: Object, address: int) -> void:
 	if is_instance_valid(fx):
 		(fx as DMXFixture).start_address = address

@@ -78,6 +78,13 @@ size_flags_horizontal = 3
 tooltip_text = "Your own name, shown on the stage list and timeline (F2). Leave empty for the default."
 placeholder_text = "Name this fixture"
 
+[node name="Mode" type="OptionButton" parent="Padding/Content/NameField" unique_id=1740220611]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+tooltip_text = "Channel mode. Switching keeps the position, name and start address, and re-patches the channels."
+fit_to_longest_item = false
+
 [node name="PatchHeading" type="VBoxContainer" parent="Padding/Content" unique_id=721014464]
 layout_mode = 2
 theme_override_constants/separation = 10
@@ -116,6 +123,14 @@ value = 1.0
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Caption"
+autowrap_mode = 3
+
+[node name="Problem" type="Label" parent="Padding/Content" unique_id=1740220612]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"Caption"
+theme_override_colors/font_color = Color(1, 0.329, 0.408, 1)
 autowrap_mode = 3
 
 [node name="PlacementHeading" type="VBoxContainer" parent="Padding/Content" unique_id=1191951104]

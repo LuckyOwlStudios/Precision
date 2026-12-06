@@ -87,10 +87,15 @@ func _rebuild() -> void:
 	var root := _tree.create_item()
 	var query := _search.text.strip_edges().to_lower()
 	var groups: Dictionary = {}
+	var listed: Dictionary = {} ## "category|model" -> true: one row per model, not per channel mode
 	for i in _entries.size():
 		var e := _entries[i]
 		if not query.is_empty() and not e.profile.fixture_name.to_lower().contains(query) and not e.category.to_lower().contains(query):
 			continue
+		var model_key := "%s|%s" % [e.category, e.profile.model()]
+		if listed.has(model_key):
+			continue
+		listed[model_key] = true
 		if not groups.has(e.category):
 			var g := _tree.create_item(root)
 			g.set_text(0, e.category.to_upper())
@@ -99,8 +104,16 @@ func _rebuild() -> void:
 			g.set_custom_font_size(0, UIPalette.FONT_SIZE_SMALL)
 			groups[e.category] = g
 		var item := _tree.create_item(groups[e.category])
-		item.set_text(0, e.profile.fixture_name)
-		item.set_tooltip_text(0, "%d channels: %s" % [e.profile.channels.size(), e.profile.summary()]
+		var modes := FixtureCatalog.modes_of(e.profile)
+		if modes.size() > 1:
+			item.set_text(0, e.profile.model())
+			var mode_names := PackedStringArray()
+			for m in modes:
+				mode_names.append(m.profile.mode_name)
+			item.set_tooltip_text(0, "Modes: %s\nPlaced in %s. Switch the channel mode in the Inspector." % [", ".join(mode_names), e.profile.mode_name])
+		else:
+			item.set_text(0, e.profile.fixture_name)
+			item.set_tooltip_text(0, "%d channels: %s" % [e.profile.channels.size(), e.profile.summary()]
 				+ ("\nRight-click to edit or delete." if e.category == FixtureCatalog.USER_CATEGORY else ""))
 		item.set_metadata(0, i)
 	var structure: TreeItem = null

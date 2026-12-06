@@ -17,6 +17,12 @@ extends Resource
 ## number (a master dimmer, strobe) work for the whole fixture as usual.
 
 @export var fixture_name: String = "Generic RGB"
+## The fixture model this profile is one channel mode of ("Wash Bar Light"),
+## and the mode's own name ("RGBW 4ch"). Profiles of one model are listed as a
+## single entry in the library and can be switched between in the inspector.
+## Leave both empty for a fixture with only one mode.
+@export var model_name: String = ""
+@export var mode_name: String = ""
 ## What the fixture looks like on a stage: 0 = par, 1 = moving head, 2 = bar,
 ## 3 = strobe. Only used for profiles made in the profile editor or imported.
 @export_enum("Par", "Moving head", "Bar", "Strobe") var body_style: int = 0
@@ -44,6 +50,11 @@ var _bases: PackedStringArray = [] ## per channel: name without its pixel number
 var _pixels: PackedInt32Array = [] ## per channel: 0-based pixel, or -1
 var _pixel_count := 0
 var _base_set: Dictionary = {} ## every base name, for has_channel
+
+
+## The model this is a mode of: `model_name`, or the profile's own name.
+func model() -> String:
+	return model_name if not model_name.is_empty() else fixture_name
 
 
 ## True if the fixture has this channel, either whole-fixture ("red") or on

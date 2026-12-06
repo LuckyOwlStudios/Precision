@@ -37,6 +37,8 @@ var _color_befores: Array = []
 @onready var _name: LineEdit = %NameEdit
 @onready var _address: SpinBox = %Address
 @onready var _channels: Label = %Channels
+@onready var _problem: Label = %Problem
+@onready var _mode: OptionButton = %Mode
 @onready var _place: Array[UnitSpinBox] = [%PositionX, %PositionY, %PositionZ] ## metres inside; show metres or feet
 @onready var _turn: Array[SpinBox] = [%RotationX, %RotationY, %RotationZ] ## degrees
 @onready var _dimmer: HSlider = %Dimmer
@@ -67,6 +69,8 @@ const MIXED := "—"
 ## Fixture property -> [slider, number box]. The box shows the value in the
 ## units you'd type (see _unit_scale); both write the same fixture property.
 var _pairs: Dictionary = {}
+## The channel modes in the dropdown, in the same order.
+var _modes: Array[FixtureCatalog.Entry] = []
 
 
 func setup(p_ctx: StudioContext) -> void:
@@ -94,6 +98,7 @@ func _ready() -> void:
 		_apply_name(t)
 		_name.release_focus())
 	_name.focus_exited.connect(func() -> void: _apply_name(_name.text))
+	_mode.item_selected.connect(_on_mode_selected)
 	_address.value_changed.connect(func(v: float) -> void:
 		if not _syncing and fx:
 			ctx.set_address(fx, int(v)))
@@ -299,6 +304,7 @@ func _show(_changed: Variant = null) -> void:
 	_strobe_row.visible = _strobe_row.visible and all.any(func(f: DMXFixture) -> bool: return f.profile.has_channel("strobe"))
 	_position_section.visible = _position_section.visible and all.any(func(f: DMXFixture) -> bool: return f.profile.has_channel("pan") or f.profile.has_channel("tilt"))
 	_channels.text = "Channels %d–%d: %s" % [fx.start_address, fx.start_address + fx.profile.channels.size() - 1, fx.profile.summary()]
+	_show_mode(fx, grouped)
 	_syncing = true
 	# Inside _syncing: shrinking the range clamps the box, which would otherwise
 	# write that clamped angle into the newly selected fixture.
@@ -310,6 +316,29 @@ func _show(_changed: Variant = null) -> void:
 		_name.placeholder_text = String(fx.name)
 	_syncing = false
 	_pull()
+
+
+## Fills the channel-mode dropdown beside the name: every mode of this
+## fixture's model, the current one selected. Hidden when the model has one mode
+## or several fixtures are selected.
+func _show_mode(p_fx: DMXFixture, p_grouped: bool) -> void:
+	_modes.clear()
+	if not p_grouped:
+		_modes = FixtureCatalog.modes_of(p_fx.profile)
+	_mode.visible = _modes.size() > 1
+	_mode.clear()
+	for i in _modes.size():
+		_mode.add_item(_modes[i].profile.mode_name)
+		if _modes[i].profile == p_fx.profile or _modes[i].profile.fixture_name == p_fx.profile.fixture_name:
+			_mode.select(i)
+	var info := DMXPatchInfo.build(ctx.fixtures())
+	_problem.text = info.problem_text(p_fx)
+	_problem.visible = not _problem.text.is_empty() and not p_grouped and ctx.workspace == StudioContext.Workspace.STAGE
+
+
+func _on_mode_selected(index: int) -> void:
+	if fx != null and index >= 0 and index < _modes.size():
+		ctx.set_mode(fx, _modes[index].profile)
 
 
 ## Copy values from the fixture into the widgets (it may be animated or faded by a cue).
