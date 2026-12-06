@@ -26,9 +26,11 @@ class Entry:
 		short_name = p_short
 
 
-static func _profile(display_name: String, channels: PackedStringArray, defaults: Dictionary = {}) -> FixtureProfile:
+static func _profile(display_name: String, channels: PackedStringArray, defaults: Dictionary = {}, model := "", mode := "") -> FixtureProfile:
 	var p := FixtureProfile.new()
 	p.fixture_name = display_name
+	p.model_name = model
+	p.mode_name = mode
 	p.channels = channels
 	p.defaults = defaults
 	return p
@@ -36,8 +38,8 @@ static func _profile(display_name: String, channels: PackedStringArray, defaults
 
 static func entries() -> Array[Entry]:
 	var list: Array[Entry] = []
-	list.append(Entry.new("Pars", _profile("Generic RGB Par (3ch)", ["red", "green", "blue"]), Body.PAR, "Par"))
-	list.append(Entry.new("Pars", _profile("Generic RGB Par (4ch)", ["dimmer", "red", "green", "blue"]), Body.PAR, "Par"))
+	list.append(Entry.new("Pars", _profile("Generic RGB Par (3ch)", ["red", "green", "blue"], {}, "Generic RGB Par", "3ch"), Body.PAR, "Par"))
+	list.append(Entry.new("Pars", _profile("Generic RGB Par (4ch)", ["dimmer", "red", "green", "blue"], {}, "Generic RGB Par", "4ch"), Body.PAR, "Par"))
 	list.append(Entry.new("Pars", _profile("Generic RGBW Par (7ch)", ["dimmer", "red", "green", "blue", "white", "strobe", "mode"], {"mode": 0}), Body.PAR, "Par"))
 	list.append(Entry.new("Pars", _profile("Generic RGBWA+UV Par (6ch)", ["red", "green", "blue", "white", "amber", "uv"]), Body.PAR, "Par"))
 	list.append(Entry.new("Moving heads", _profile("Generic Spot Mover (9ch)", ["pan", "tilt", "dimmer", "red", "green", "blue", "white", "strobe", "speed"], {"speed": 0}), Body.MOVING_HEAD, "Mover"))
@@ -58,12 +60,23 @@ static func entries() -> Array[Entry]:
 	# "Wash Bar Light" (28 RGBW LEDs), from its user manual. Its 2/8-channel
 	# effect modes are not profiled yet.
 	var rgbw := PackedStringArray(["red", "green", "blue", "white"])
-	list.append(Entry.new("Bars and strobes", _profile("Wash Bar Light RGBW (4ch)", rgbw), Body.BAR, "Bar"))
-	list.append(Entry.new("Bars and strobes", _profile("Wash Bar Light RGBW (6ch)", ["dimmer", "strobe", "red", "green", "blue", "white"]), Body.BAR, "Bar"))
-	list.append(Entry.new("Bars and strobes", _profile("Wash Bar Light 28 pixels (112ch)", FixtureProfile.pixel_channels(rgbw, 28)), Body.BAR, "Bar"))
-	list.append(Entry.new("Bars and strobes", _profile("Wash Bar Light 28 pixels (114ch)", FixtureProfile.pixel_channels(rgbw, 28, ["dimmer", "strobe"])), Body.BAR, "Bar"))
+	list.append(Entry.new("Bars and strobes", _profile("Wash Bar Light RGBW (4ch)", rgbw, {}, "Wash Bar Light", "RGBW 4ch"), Body.BAR, "Bar"))
+	list.append(Entry.new("Bars and strobes", _profile("Wash Bar Light RGBW (6ch)", ["dimmer", "strobe", "red", "green", "blue", "white"], {}, "Wash Bar Light", "RGBW 6ch"), Body.BAR, "Bar"))
+	list.append(Entry.new("Bars and strobes", _profile("Wash Bar Light 28 pixels (112ch)", FixtureProfile.pixel_channels(rgbw, 28), {}, "Wash Bar Light", "28 pixels 112ch"), Body.BAR, "Bar"))
+	list.append(Entry.new("Bars and strobes", _profile("Wash Bar Light 28 pixels (114ch)", FixtureProfile.pixel_channels(rgbw, 28, ["dimmer", "strobe"]), {}, "Wash Bar Light", "28 pixels 114ch"), Body.BAR, "Bar"))
 	list.append(Entry.new("Bars and strobes", _profile("Generic Strobe (2ch)", ["dimmer", "strobe"]), Body.STROBE, "Strobe"))
 	for p in ProfileStore.load_all():
 		var body := clampi(p.body_style, 0, _SHORT_NAMES.size() - 1) as Body
 		list.append(Entry.new(USER_CATEGORY, p, body, _SHORT_NAMES[body]))
 	return list
+
+
+## Every channel mode of the fixture model `profile` belongs to, in catalog
+## order (just that one profile when the model has a single mode).
+static func modes_of(profile: FixtureProfile) -> Array[Entry]:
+	var out: Array[Entry] = []
+	var model := profile.model()
+	for e in entries():
+		if e.profile.model() == model:
+			out.append(e)
+	return out
