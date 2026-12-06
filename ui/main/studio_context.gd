@@ -652,8 +652,9 @@ func _apply_look_props(list: Array, values: Array) -> void:
 # ---------------------------------------------------------------- colour swatches
 
 const SWATCH_FILE := "user://swatches.cfg"
+const OLD_DEFAULT_RED := Color("ff2d2d")
 const DEFAULT_SWATCHES: Array[Color] = [
-	Color.WHITE, Color("ff2d2d"), Color("ff8a1f"), Color("ffd21f"),
+	Color.WHITE, Color.RED, Color("ff8a1f"), Color("ffd21f"),
 	Color("2dff5a"), Color("1fe0ff"), Color("2d5bff"), Color("b02dff"), Color("ff2dac"),
 ]
 
@@ -664,7 +665,11 @@ func load_swatches() -> void:
 	if cfg.load(SWATCH_FILE) == OK:
 		swatches.clear()
 		for html: String in cfg.get_value("swatches", "colours", PackedStringArray()):
-			swatches.append(Color.html(html))
+			var c := Color.html(html)
+			# The old default red (#ff2d2d) was not pure red; upgrade saved copies.
+			if c.is_equal_approx(OLD_DEFAULT_RED):
+				c = Color.RED
+			swatches.append(c)
 	swatches_changed.emit()
 
 
