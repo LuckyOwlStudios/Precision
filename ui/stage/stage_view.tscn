@@ -137,6 +137,12 @@ material_override = SubResource("StandardMaterial3D_uxt18")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_b7v1m")
 
+[node name="SnapGrid" type="MeshInstance3D" parent="ViewportContainer/Viewport/World"]
+unique_name_in_owner = true
+editor_description = "Fine grid over the floor, centred on the stage, shown while Shift snaps a fixture to the grid (mesh built by StageView)."
+visible = false
+cast_shadow = 0
+
 [node name="DropMarker" type="MeshInstance3D" parent="ViewportContainer/Viewport/World" unique_id=1815916667]
 unique_name_in_owner = true
 editor_description = "Amber ring showing where a fixture dragged in from the library will land."

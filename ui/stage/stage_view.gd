@@ -79,7 +79,7 @@ const NEAR_MIN := 0.002 ## the camera near plane follows the distance so close g
 const NEAR_MAX := 0.05
 const FLY_KEYS: Array[Key] = [KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E]
 const HINT_MORE := "" ## the "?" button beside the hint opens the full list
-const SHORTCUTS_BBCODE := "[b]Select[/b]\nClick  pick fixture or truss\nDrag empty space  box select (Shift adds)\nEsc  deselect · Delete  remove\nH  hide selection · Shift+H  isolate it · Alt+H  show all\n\n[b]Edit[/b]\nW  move gizmo · E  rotate gizmo (Ctrl while dragging snaps)\nR  turn truss piece · Shift drag  re-stick to a surface\nF2  rename · Ctrl+D  duplicate (copies follow the mouse, click to drop) · M  mirror · Ctrl+Z / Ctrl+R  undo / redo\nCtrl+C / Ctrl+V  copy a fixture's look, paste on the selection\n\n[b]Camera[/b]\nRight drag  fly (WASD, Q/E down/up, Shift faster, Alt slower, wheel speed)\nAlt + left drag  orbit · Middle drag  pan · Wheel  zoom · F  frame selection (or the rig)\nTouch: two fingers pinch zoom / orbit, three pan\n\n[b]View[/b]\nZ  work lights / show lights\nNumpad 7 / 1 / 3  top plan / front / side (drawing views, true to scale), Ctrl for the opposite side\nNumpad 5  perspective and back · Numpad 0  audience view\nNumpad 4 / 6 / 8 / 2  orbit in 15° steps\nNumpad .  frame the selection · Home  frame the whole rig\nIn a drawing view: D  measure · right or middle drag  pan · wheel  zoom to cursor\nTouch: two fingers pan, pinch zoom\n? or F1  this list"
+const SHORTCUTS_BBCODE := "[b]Select[/b]\nClick  pick fixture or truss\nDrag empty space  box select (Shift adds)\nEsc  deselect · Delete  remove\nH  hide selection · Shift+H  isolate it · Alt+H  show all\n\n[b]Edit[/b]\nW  move gizmo · E  rotate gizmo (Ctrl while dragging snaps)\nR  turn truss piece · Shift drag  re-stick to a surface\nHold Shift while placing or dragging a fixture  snap to the grid (centred on the stage)\nF2  rename · Ctrl+D  duplicate (copies follow the mouse, click to drop) · M  mirror · Ctrl+Z / Ctrl+R  undo / redo\nCtrl+C / Ctrl+V  copy a fixture's look, paste on the selection\n\n[b]Camera[/b]\nRight drag  fly (WASD, Q/E down/up, Shift faster, Alt slower, wheel speed)\nAlt + left drag  orbit · Middle drag  pan · Wheel  zoom · F  frame selection (or the rig)\nTouch: two fingers pinch zoom / orbit, three pan\n\n[b]View[/b]\nZ  work lights / show lights\nNumpad 7 / 1 / 3  top plan / front / side (drawing views, true to scale), Ctrl for the opposite side\nNumpad 5  perspective and back · Numpad 0  audience view\nNumpad 4 / 6 / 8 / 2  orbit in 15° steps\nNumpad .  frame the selection · Home  frame the whole rig\nIn a drawing view: D  measure · right or middle drag  pan · wheel  zoom to cursor\nTouch: two fingers pan, pinch zoom\n? or F1  this list"
 
 var ctx: StudioContext
 
@@ -167,6 +167,7 @@ var _shading_buttons: Array[Button] = [] ## indexed by StageLook.Shading
 @onready var _draft_bar: Control = %DraftBar
 @onready var _draft_measure: Button = %DraftMeasure
 @onready var _drop_marker: MeshInstance3D = %DropMarker
+@onready var _snap_grid: MeshInstance3D = %SnapGrid
 @onready var _gizmo: TransformGizmo = %Gizmo
 @onready var _box_select: Panel = %BoxSelect
 @onready var _tools: Control = %Tools
@@ -218,6 +219,8 @@ func setup(p_ctx: StudioContext) -> void:
 
 func _ready() -> void:
 	look.load_saved()
+	_snap_grid.mesh = _snap_grid_mesh()
+	_snap_grid.material_override = _snap_grid_material()
 	_surfaces = StageRoom.surfaces_in(_room)
 	if ctx:
 		ctx.stage_surfaces = _surfaces
@@ -517,6 +520,48 @@ func set_gizmo_mode(m: TransformGizmo.Mode) -> void:
 		(_mode_buttons[key] as Button).button_pressed = key == m
 
 
+## The grid Shift snaps to shows while a fixture is being placed or dragged with
+## Shift held: lines every MOVE_STEP over the floor, the centre lines brighter.
+func _grid_wanted() -> bool:
+	if _flying or _is_ortho() or not Input.is_key_pressed(KEY_SHIFT):
+		return false
+	return _drop_marker.visible or (_dragging != null and _drag_started and not _drag_restick)
+
+
+func _snap_grid_mesh() -> ArrayMesh:
+	var half := Vector2(8.0, 6.0) # the room, as the plain floor grid covers it
+	var step := TransformGizmo.MOVE_STEP
+	var verts := PackedVector3Array()
+	var colors := PackedColorArray()
+	var faint := Color(1, 1, 1, 0.1)
+	var strong := Color(UIPalette.ACCENT, 0.45)
+	for i in range(-int(half.x / step), int(half.x / step) + 1):
+		var x := i * step
+		verts.append_array([Vector3(x, 0.004, -half.y), Vector3(x, 0.004, half.y)])
+		var c := strong if i == 0 else faint
+		colors.append_array([c, c])
+	for i in range(-int(half.y / step), int(half.y / step) + 1):
+		var z := i * step
+		verts.append_array([Vector3(-half.x, 0.004, z), Vector3(half.x, 0.004, z)])
+		var c := strong if i == 0 else faint
+		colors.append_array([c, c])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arrays)
+	return mesh
+
+
+func _snap_grid_material() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	return mat
+
+
 func _snapping(ctrl_held: bool) -> bool:
 	return _snap_button.button_pressed != ctrl_held
 
@@ -546,27 +591,46 @@ func _entry_mounts(entry: FixtureCatalog.Entry) -> PackedVector3Array:
 ## Where a fixture would go if dropped (or re-stuck) at a screen point: clamped
 ## onto the truss tube under it by its MountPoints (`mounts`), or flush on the
 ## surface under it, beam pointing into the room. With `no_snap` (Alt held) it
-## hangs at the default height above the floor point instead. Null on a miss.
-func _placement(at: Vector2, body: FixtureCatalog.Body, mounts: PackedVector3Array, no_snap: bool) -> Variant:
+## hangs at the default height above the floor point instead. With `grid`
+## (Shift held) the spot is rounded to the stage grid: from the stage centre on a
+## surface, and along the tube (measured from the stage centre) on a truss.
+## Null on a miss.
+func _placement(at: Vector2, body: FixtureCatalog.Body, mounts: PackedVector3Array, no_snap: bool, grid := false) -> Variant:
 	var origin := _camera.project_ray_origin(at)
 	var dir := _camera.project_ray_normal(at)
 	if no_snap:
 		var p: Variant = Plane(Vector3.UP, 0.0).intersects_ray(origin, dir)
 		if p == null:
 			return null
-		var fp: Vector3 = p
+		var fp: Vector3 = _grid_point(p, Vector3.UP) if grid else p
 		return Transform3D(Basis.IDENTITY, Vector3(clampf(fp.x, -7.5, 7.5), StageFixture3D.MOUNT_HEIGHT, clampf(fp.z, -5.5, 5.5)))
 	if not mounts.is_empty():
 		var grab := _pipe_at(at)
 		if not grab.is_empty():
-			return StageRoom.hang(grab[0], grab[1], mounts, grab[2])
+			var pipe: StageRoom.Pipe = grab[0]
+			var along: float = grab[1]
+			if grid:
+				var start := pipe.along_of(Vector3.ZERO)
+				along = snappedf(along - start, TransformGizmo.MOVE_STEP) + start
+			return StageRoom.hang(pipe, along, mounts, grab[2])
 	var hit := StageRoom.raycast(_surfaces, origin, dir)
 	if hit == null:
 		return null
 	var pos := hit.position
+	if grid:
+		pos = _grid_point(pos, hit.normal)
 	if hit.kind == StageRoom.Kind.FLOOR:
 		pos = Vector3(clampf(pos.x, -7.5, 7.5), pos.y, clampf(pos.z, -5.5, 5.5)) # stay in the room
 	return Transform3D(StageRoom.mount_basis(hit.normal), pos + hit.normal * StageFixture3D.mount_offset(body))
+
+
+## `p` on a surface rounded to the stage grid, whose lines run through the stage
+## centre. Only the directions the surface lets a fixture slide in are rounded.
+func _grid_point(p: Vector3, normal: Vector3) -> Vector3:
+	for i in 3:
+		if absf(normal[i]) < 0.9:
+			p[i] = snappedf(p[i], TransformGizmo.MOVE_STEP)
+	return p
 
 
 ## The tube nearest the cursor on screen, where along it, and which face of it
@@ -614,7 +678,7 @@ func _can_drop_data(at: Vector2, data: Variant) -> bool:
 	var ok: bool = data is Dictionary and (data as Dictionary).get("kind") == "fixture"
 	if ok:
 		var entry: FixtureCatalog.Entry = (data as Dictionary)["entry"]
-		var xf: Variant = _placement(at, entry.body, _entry_mounts(entry), Input.is_key_pressed(KEY_ALT))
+		var xf: Variant = _placement(at, entry.body, _entry_mounts(entry), Input.is_key_pressed(KEY_ALT), Input.is_key_pressed(KEY_SHIFT))
 		_drop_marker.visible = xf != null
 		if xf != null:
 			var t: Transform3D = xf
@@ -631,7 +695,7 @@ func _drop_data(at: Vector2, data: Variant) -> void:
 		_drop_piece(at, String((data as Dictionary)["path"]))
 		return
 	var entry: FixtureCatalog.Entry = (data as Dictionary)["entry"]
-	var xf: Variant = _placement(at, entry.body, _entry_mounts(entry), Input.is_key_pressed(KEY_ALT))
+	var xf: Variant = _placement(at, entry.body, _entry_mounts(entry), Input.is_key_pressed(KEY_ALT), Input.is_key_pressed(KEY_SHIFT))
 	if xf == null:
 		xf = Transform3D(Basis.IDENTITY, Vector3(0, StageFixture3D.MOUNT_HEIGHT, 0))
 	var t: Transform3D = xf
@@ -723,7 +787,7 @@ func _update_body_drag(at: Vector2, ctrl_held: bool) -> void:
 	if _drag_pipe:
 		var r := _drag_pipe.closest_to_ray(_camera.project_ray_origin(at), _camera.project_ray_normal(at))
 		var along := float(r[0]) + _drag_along_offset
-		if _snapping(ctrl_held):
+		if _snapping(ctrl_held) or Input.is_key_pressed(KEY_SHIFT):
 			# Snap where the clamps sit in the room, not the distance from the tube's end.
 			var start := _drag_pipe.along_of(Vector3.ZERO)
 			along = snappedf(along - start, TransformGizmo.MOVE_STEP) + start
@@ -733,11 +797,8 @@ func _update_body_drag(at: Vector2, ctrl_held: bool) -> void:
 	if hit == null:
 		return
 	var pos: Vector3 = (hit as Vector3) + _drag_offset
-	if _snapping(ctrl_held):
-		var n := _drag_plane.normal
-		for i in 3:
-			if absf(n[i]) < 0.9: # snap the directions you can slide in
-				pos[i] = snappedf(pos[i], TransformGizmo.MOVE_STEP)
+	if _snapping(ctrl_held) or Input.is_key_pressed(KEY_SHIFT):
+		pos = _grid_point(pos, _drag_plane.normal) # the directions you can slide in
 	ctx.move_fixture(_dragging, Transform3D(_drag_start.basis, pos))
 
 
@@ -1169,6 +1230,7 @@ func _look(relative: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	_update_help()
+	_snap_grid.visible = _grid_wanted()
 	if not _flying:
 		return
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
