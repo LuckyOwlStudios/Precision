@@ -1,7 +1,7 @@
 class_name AppSettings
 extends RefCounted
 ## Preferences that belong to this computer and this person, not to a show:
-## graphics quality, measurement units, language. Saved in user://settings.cfg.
+## graphics quality, measurement units, language, where DMX is sent. Saved in user://settings.cfg.
 ##
 ## Static on purpose, so any panel can read a setting without being handed an
 ## object (no autoload needed, and it works from test scripts too):
@@ -13,7 +13,7 @@ extends RefCounted
 ## load_saved() / save(), then add a row for it in ui/settings/settings_window.tscn.
 
 ## The one thing to connect to. `changed` fires with the setting's name
-## ("quality", "units", "language") after it was saved.
+## ("quality", "units", "language", "artnet_ip"...) after it was saved.
 class Hub extends RefCounted:
 	signal changed(key: StringName)
 
@@ -25,6 +25,7 @@ const DEFAULT_UNITS := Units.System.METRIC
 const DEFAULT_LANGUAGE := "en"
 
 const DEFAULT_FALLBACK_LOOKS := true
+const DEFAULT_ARTNET_IP := "127.0.0.1" ## this computer only, until a node is set
 
 static var _hub := Hub.new()
 static var _loaded := false
@@ -67,6 +68,21 @@ static var fallback_looks: bool = DEFAULT_FALLBACK_LOOKS:
 		fallback_looks = v
 		_changed(&"fallback_looks")
 
+## Where Art-Net is sent: the node's IP, or a broadcast address. It belongs to
+## this computer's wiring, so "Reset all" leaves it alone. Anything that isn't
+## an IPv4 address is ignored.
+static var artnet_ip: String = DEFAULT_ARTNET_IP:
+	get:
+		_ensure_loaded()
+		return artnet_ip
+	set(v):
+		_ensure_loaded()
+		v = v.strip_edges()
+		if v == artnet_ip or not is_ipv4(v):
+			return
+		artnet_ip = v
+		_changed(&"artnet_ip")
+
 ## Locale code, a column of locale/strings.csv ("en", later "de", "es", ...).
 static var language: String = DEFAULT_LANGUAGE:
 	get:
@@ -84,6 +100,10 @@ static var language: String = DEFAULT_LANGUAGE:
 static func hub() -> Hub:
 	_ensure_loaded()
 	return _hub
+
+
+static func is_ipv4(text: String) -> bool:
+	return text.count(".") == 3 and text.is_valid_ip_address()
 
 
 ## Read the file once. Also applies the saved language, so the first screen
@@ -109,6 +129,8 @@ static func load_saved() -> void:
 	quality = clampi(int(q if q != null else DEFAULT_QUALITY), 0, StageLook.Quality.ULTRA) as StageLook.Quality
 	units = Units.System.IMPERIAL if int(cfg.get_value("units", "system", DEFAULT_UNITS)) == Units.System.IMPERIAL else Units.System.METRIC
 	fallback_looks = bool(cfg.get_value("shows", "fallback_looks", DEFAULT_FALLBACK_LOOKS))
+	var ip := str(cfg.get_value("output", "artnet_ip", DEFAULT_ARTNET_IP))
+	artnet_ip = ip if is_ipv4(ip) else DEFAULT_ARTNET_IP
 	language = Localization.closest(str(cfg.get_value("language", "locale", Localization.system_language())))
 	Localization.apply(language)
 	_loading = false
@@ -120,6 +142,7 @@ static func save() -> void:
 	cfg.set_value("units", "system", units)
 	cfg.set_value("shows", "fallback_looks", fallback_looks)
 	cfg.set_value("language", "locale", language)
+	cfg.set_value("output", "artnet_ip", artnet_ip)
 	cfg.save(SAVE_PATH)
 
 

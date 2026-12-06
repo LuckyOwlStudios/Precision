@@ -151,7 +151,9 @@ renders the stage alone for checking the look.
 ![Stage lighting](docs/ui/stage_look.png)
 
 The UI sends Art-Net to 127.0.0.1 by default so nothing hits the network until you
-change `artnet_target` on the `Studio` node in `ui/main/main_window.tscn`.
+type your node's IP in **Settings > DMX output**. The footer under the left dock shows
+where DMX is going. Your computer's Ethernet adapter needs an address on the same
+network as the node (a node at 10.x.x.x usually wants mask 255.0.0.0).
 
 ### Theme
 All colours, sizes and fonts live in `ui/theme/ui_palette.gd`. `ui/theme/lucky_theme.gd`

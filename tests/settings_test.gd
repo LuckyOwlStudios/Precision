@@ -16,6 +16,7 @@ func _initialize() -> void:
 	var saved_q := AppSettings.quality
 	var saved_u := AppSettings.units
 	var saved_l := AppSettings.language
+	var saved_ip := AppSettings.artnet_ip
 
 	# Units
 	AppSettings.units = Units.System.METRIC
@@ -75,6 +76,16 @@ func _initialize() -> void:
 	win._unit_buttons[Units.System.METRIC].pressed.emit()
 	_check(AppSettings.units == Units.System.METRIC, "window button sets units")
 
+	# DMX output address: typed in the window, bad input is put back.
+	win._artnet_ip.text = " 10.1.2.3 "
+	win._artnet_ip.text_submitted.emit(win._artnet_ip.text)
+	_check(AppSettings.artnet_ip == "10.1.2.3" and win._artnet_ip.text == "10.1.2.3", "typed node address is used")
+	win._artnet_ip.text = "10.1.2"
+	win._artnet_ip.text_submitted.emit(win._artnet_ip.text)
+	_check(AppSettings.artnet_ip == "10.1.2.3" and win._artnet_ip.text == "10.1.2.3", "half an address is ignored")
+	AppSettings.reset_to_defaults()
+	_check(AppSettings.artnet_ip == "10.1.2.3", "reset all keeps the node address")
+
 	# Drawing sheet: rulers, grid and labels follow the units too.
 	AppSettings.units = Units.System.IMPERIAL
 	_check(DraftingOverlay._len(3.048) == "10.00 ft", "overlay label in feet: " + DraftingOverlay._len(3.048))
@@ -98,6 +109,12 @@ func _initialize() -> void:
 	var px: UnitSpinBox = main.get_node("%Inspector").get_node("%PositionX")
 	_check(px.suffix == " ft", "inspector boxes follow units")
 
+	AppSettings.artnet_ip = "127.0.0.2"
+	var studio: StudioContext = main.get_node("%Studio")
+	_check(studio.output.target_ip == "127.0.0.2", "output follows the setting")
+	_check((main.get_node("%OutputLabel") as Label).text.contains("127.0.0.2"), "footer shows the address")
+
+	AppSettings.artnet_ip = saved_ip
 	AppSettings.quality = saved_q
 	AppSettings.units = saved_u
 	AppSettings.language = saved_l

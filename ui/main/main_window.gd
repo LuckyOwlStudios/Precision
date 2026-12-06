@@ -42,6 +42,7 @@ func _ready() -> void:
 	ctx.workspace_changed.connect(_apply_workspace)
 	ctx.fixtures_changed.connect(_update_footers)
 	ctx.blackout_changed.connect(func(_on: bool) -> void: _update_footers())
+	AppSettings.hub().changed.connect(_on_app_setting_changed)
 	# Selecting an effect clip on the timeline shows it in the Inspector tab.
 	ctx.clip_selected.connect(func(clip: ShowClip) -> void:
 		if clip and not right_tabs.is_tab_hidden(right_tabs.get_tab_idx_from_control(%Inspector)):
@@ -112,7 +113,7 @@ func _register_actions() -> void:
 	a.register(&"workspace.program", "Go to Program", ctx.set_workspace.bind(StudioContext.Workspace.PROGRAM), {category = "Workspace", shortcut = "2", keywords = "timeline show"})
 	a.register(&"workspace.live", "Go to Live", ctx.set_workspace.bind(StudioContext.Workspace.LIVE), {category = "Workspace", shortcut = "3", keywords = "perform"})
 	a.register(&"fixture.new_profile", "New fixture profile", %Library.new_profile, {category = "Fixture", keywords = "create add import channel chart open fixture library gdtf"})
-	a.register(&"app.settings", "Open settings", %SettingsWindow.open, {category = "App", keywords = "preferences quality units language"})
+	a.register(&"app.settings", "Open settings", %SettingsWindow.open, {category = "App", keywords = "preferences quality units language artnet art-net node ip dmx output"})
 
 
 func _on_files_dropped(files: PackedStringArray) -> void:
@@ -165,6 +166,11 @@ func _show_only(tabs: TabContainer, keep: Array[Control]) -> void:
 		tabs.set_tab_hidden(i, not keep.has(tabs.get_tab_control(i)))
 	if not keep.is_empty() and not keep.has(tabs.get_current_tab_control()):
 		tabs.current_tab = tabs.get_tab_idx_from_control(keep[0])
+
+
+func _on_app_setting_changed(key: StringName) -> void:
+	if key == &"artnet_ip":
+		_update_footers()
 
 
 func _update_footers() -> void:

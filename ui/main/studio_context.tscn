@@ -20,7 +20,7 @@ script = ExtResource("1_ctx")
 [node name="ArtNet" type="Node" parent="."]
 script = ExtResource("2_artnet")
 target_ip = "127.0.0.1"
-editor_description = "Art-Net target. 127.0.0.1 keeps packets on this computer until you have an interface; set Target Ip to the node's IP (or a broadcast address) for real lights."
+editor_description = "Art-Net output. The app sets Target Ip from Settings > DMX output."
 
 [node name="Universe1" type="Node" parent="." node_paths=PackedStringArray("output")]
 process_priority = 100
